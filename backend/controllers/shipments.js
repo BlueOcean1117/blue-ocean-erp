@@ -4,12 +4,18 @@ const XLSX = require("xlsx"); // ✅ ADD
 const pool = new Pool({
   connectionString:
     process.env.DATABASE_URL ||
-    "postgres://postgres:password@localhost:5432/erpdb"
+    `postgres://${process.env.DB_USER || 'postgres'}:${process.env.DB_PASSWORD || '6789'}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}/${process.env.DB_NAME || 'erpdb'}`
 });
 
-// =======================
-// CREATE SHIPMENT
-// =======================
+const nodemailer = require("nodemailer");
+
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.MAIL_USER,
+    pass: process.env.MAIL_PASS
+  }
+});
 exports.create = async (req, res) => {
   try {
     const data = req.body;
@@ -87,7 +93,6 @@ exports.update = async (req, res) => {
     res.status(500).json({ message: "update failed", error: err.message });
   }
 };
-const nodemailer = require("nodemailer");
 
 exports.sendTrackingMail = async (req, res) => {
   try {
@@ -251,3 +256,13 @@ exports.dashboard = async (req, res) => {
 };
 
 
+async function ensurePartExists(part_no, part_desc) {
+  if (!part_no || !part_desc) return;
+
+  await pool.query(
+    `INSERT INTO parts_master (part_no, part_desc)
+     VALUES ($1, $2)
+     ON CONFLICT (part_no) DO NOTHING`,
+    [part_no, part_desc]
+  );
+}
